@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+INSTALL_SCRIPT = Path(__file__).resolve().parents[2] / "install.sh"
+
 
 @pytest.fixture
 def install_environment(tmp_path: Path) -> tuple[dict[str, str], Path, Path]:
@@ -36,13 +38,7 @@ def install_environment(tmp_path: Path) -> tuple[dict[str, str], Path, Path]:
 
 
 def run_installer(env: dict[str, str]) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["sh", str(Path(__file__).resolve().parents[1] / "install.sh")],
-        env=env,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    return subprocess.run(["sh", str(INSTALL_SCRIPT)], env=env, capture_output=True, text=True, check=False)
 
 
 def test_installs_complete_skill(install_environment: tuple[dict[str, str], Path, Path]) -> None:
@@ -67,7 +63,7 @@ def run_interactive_installer(env: dict[str, str], *, answer: str) -> subprocess
 
     os.close(read_fd)
     try:
-        os.write(write_fd, (Path(__file__).resolve().parents[1] / "install.sh").read_bytes())
+        os.write(write_fd, INSTALL_SCRIPT.read_bytes())
         os.close(write_fd)
         output = b""
         answered = False
@@ -138,12 +134,7 @@ def test_reinstall_without_terminal_preserves_existing_skill(
     (destination / "SKILL.md").write_text("existing")
 
     result = subprocess.run(
-        ["sh", str(Path(__file__).resolve().parents[1] / "install.sh")],
-        env=env,
-        capture_output=True,
-        text=True,
-        start_new_session=True,
-        check=False,
+        ["sh", str(INSTALL_SCRIPT)], env=env, capture_output=True, text=True, start_new_session=True, check=False
     )
 
     assert result.returncode != 0

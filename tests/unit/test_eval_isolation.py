@@ -9,7 +9,7 @@ import pytest
 @pytest.mark.parametrize(
     ("target", "api_key", "expected_returncode"),
     [
-        ("tests/test_eval_isolation.py", None, 0),
+        ("tests/unit/test_eval_isolation.py", None, 0),
         ("tests/eval", None, 3),
         ("tests/eval", "GOOGLE_API_KEY", 0),
         ("tests/eval", "GEMINI_API_KEY", 0),
@@ -24,7 +24,7 @@ def test_api_key_is_only_required_for_evals(*, target: str, api_key: str | None,
 
     result = subprocess.run(
         [sys.executable, "-m", "pytest", "--collect-only", "-q", target],
-        cwd=Path(__file__).resolve().parents[1],
+        cwd=Path(__file__).resolve().parents[2],
         env=env,
         capture_output=True,
         text=True,
