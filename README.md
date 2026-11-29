@@ -32,13 +32,20 @@ This skill bridges software engineering and environmental responsibility by maki
 
 ## Installation
 
-TBA
+Install the skill for agents that discover skills in `~/.agents/skills`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/khrapovs/sustainable-code-skill/main/install.sh | sh
+```
+
+The installer requires Git and copies the complete skill to `~/.agents/skills/sustainable-code`.
+Restart your agent or reload its skills after installation.
 
 ### For local development
 
 ```bash
 # Clone the repository
-git clone https://github.com/your-org/sustainable-code-skill.git
+git clone https://github.com/khrapovs/sustainable-code-skill.git
 cd sustainable-code-skill
 
 # Install dependencies (uv manages the virtualenv automatically)
@@ -48,7 +55,13 @@ uv sync
 ### Running tests
 
 ```bash
-# Run all tests
+# Run unit tests without an API key
+uv run pytest tests --ignore=tests/eval -xvs
+
+# Run agentic evals (requires GOOGLE_API_KEY or GEMINI_API_KEY)
+uv run pytest tests/eval -xvs
+
+# Run all tests (requires an API key for the evals)
 uv run pytest -xvs
 ```
 
