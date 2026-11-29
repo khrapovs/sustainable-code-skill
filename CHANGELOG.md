@@ -1,3 +1,9 @@
+## v0.4.0 (2026-11-29)
+
+### Feat
+
+- Add installation instructions (#8)
+
 ## v0.3.0 (2026-11-14)
 
 ### Feat
