@@ -55,7 +55,13 @@ uv sync
 ### Running tests
 
 ```bash
-# Run all tests
+# Run unit tests without an API key
+uv run pytest tests --ignore=tests/eval -xvs
+
+# Run agentic evals (requires GOOGLE_API_KEY or GEMINI_API_KEY)
+uv run pytest tests/eval -xvs
+
+# Run all tests (requires an API key for the evals)
 uv run pytest -xvs
 ```
 
