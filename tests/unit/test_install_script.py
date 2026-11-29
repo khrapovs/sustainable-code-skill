@@ -53,6 +53,12 @@ def test_installs_complete_skill(install_environment: tuple[dict[str, str], Path
 
 
 def run_interactive_installer(env: dict[str, str], *, answer: str) -> subprocess.CompletedProcess[str]:
+    """Run the installer as if piped to a shell, answering its prompt through a terminal.
+
+    A fresh subprocess opens the terminal as its controlling terminal, so the
+    installer can read /dev/tty without forking the multithreaded test process.
+    The result contains the combined terminal output in stderr.
+    """
     master, slave = pty.openpty()
     setup = (
         "import os, sys; "
