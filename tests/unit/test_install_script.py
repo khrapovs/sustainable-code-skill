@@ -2,8 +2,8 @@ import errno
 import os
 import pty
 import select
-import signal
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -53,43 +53,54 @@ def test_installs_complete_skill(install_environment: tuple[dict[str, str], Path
 
 
 def run_interactive_installer(env: dict[str, str], *, answer: str) -> subprocess.CompletedProcess[str]:
-    read_fd, write_fd = os.pipe()
-    pid, master = pty.fork()
-    if pid == 0:
-        os.close(write_fd)
-        os.dup2(read_fd, 0)
-        os.close(read_fd)
-        os.execvpe("sh", ["sh"], env)
-
-    os.close(read_fd)
+    master, slave = pty.openpty()
+    setup = (
+        "import os, sys; "
+        "fd = os.open(sys.argv[1], os.O_RDWR); "
+        "os.close(int(sys.argv[2])); "
+        "os.dup2(fd, 1); os.dup2(fd, 2); os.close(fd); "
+        "os.execvp('sh', ['sh'])"
+    )
     try:
-        os.write(write_fd, INSTALL_SCRIPT.read_bytes())
-        os.close(write_fd)
-        output = b""
-        answered = False
-        deadline = time.monotonic() + 10
-        while True:
-            ready, _, _ = select.select([master], [], [], max(0, deadline - time.monotonic()))
-            assert ready, "installer timed out"
-            try:
-                data = os.read(master, 4096)
-            except OSError as error:
-                if error.errno != errno.EIO:
-                    raise
-                break
-            if not data:
-                break
-            output += data
-            if not answered and b"[y/N]" in output:
-                os.write(master, f"{answer}\n".encode())
-                answered = True
-        _, status = os.waitpid(pid, 0)
-        pid = 0
-        return subprocess.CompletedProcess(["sh"], os.waitstatus_to_exitcode(status), "", output.decode())
+        try:
+            process = subprocess.Popen(
+                [sys.executable, "-c", setup, os.ttyname(slave), str(slave)],
+                env=env,
+                stdin=subprocess.PIPE,
+                pass_fds=(slave,),
+                start_new_session=True,
+            )
+        finally:
+            os.close(slave)
+
+        try:
+            assert process.stdin is not None
+            process.stdin.write(INSTALL_SCRIPT.read_bytes())
+            process.stdin.close()
+            output = b""
+            answered = False
+            deadline = time.monotonic() + 10
+            while True:
+                ready, _, _ = select.select([master], [], [], max(0, deadline - time.monotonic()))
+                assert ready, "installer timed out"
+                try:
+                    data = os.read(master, 4096)
+                except OSError as error:
+                    if error.errno != errno.EIO:
+                        raise
+                    break
+                if not data:
+                    break
+                output += data
+                if not answered and b"[y/N]" in output:
+                    os.write(master, f"{answer}\n".encode())
+                    answered = True
+            return subprocess.CompletedProcess(["sh"], process.wait(timeout=10), "", output.decode())
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
     finally:
-        if pid:
-            os.kill(pid, signal.SIGKILL)
-            os.waitpid(pid, 0)
         os.close(master)
 
 
