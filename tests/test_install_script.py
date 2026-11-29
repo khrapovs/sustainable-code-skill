@@ -1,5 +1,8 @@
+import fcntl
 import os
+import pty
 import subprocess
+import termios
 from pathlib import Path
 
 import pytest
@@ -51,15 +54,98 @@ def test_installs_complete_skill(install_environment: tuple[dict[str, str], Path
     assert str(destination) in result.stdout
 
 
-def test_refuses_to_overwrite_existing_skill(install_environment: tuple[dict[str, str], Path, Path]) -> None:
+def run_interactive_installer(env: dict[str, str], *, answer: str) -> subprocess.CompletedProcess[str]:
+    master, slave = pty.openpty()
+
+    def set_controlling_terminal() -> None:
+        os.setsid()
+        fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+
+    try:
+        process = subprocess.Popen(
+            ["sh"],
+            env=env,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            preexec_fn=set_controlling_terminal,
+        )
+        os.write(master, f"{answer}\n".encode())
+        script = (Path(__file__).resolve().parents[1] / "install.sh").read_text()
+        stdout, stderr = process.communicate(script, timeout=10)
+        return subprocess.CompletedProcess(process.args, process.returncode, stdout, stderr)
+    finally:
+        os.close(master)
+        os.close(slave)
+
+
+@pytest.mark.parametrize("answer", ["y", "Y", "yes", "YES"])
+def test_reinstall_replaces_existing_skill(
+    install_environment: tuple[dict[str, str], Path, Path], *, answer: str
+) -> None:
+    env, destination, _ = install_environment
+    destination.mkdir(parents=True)
+    (destination / "SKILL.md").write_text("existing")
+    (destination / "obsolete").write_text("old file")
+
+    result = run_interactive_installer(env, answer=answer)
+
+    assert result.returncode == 0, result.stderr
+    assert "Replace it" in result.stderr
+    assert (destination / "SKILL.md").read_text() == "skill definition"
+    assert (destination / "references" / "guide.md").read_text() == "reference"
+    assert not (destination / "obsolete").exists()
+
+
+@pytest.mark.parametrize("answer", ["", "n", "no", "other"])
+def test_declining_reinstall_preserves_existing_skill(
+    install_environment: tuple[dict[str, str], Path, Path], *, answer: str
+) -> None:
     env, destination, _ = install_environment
     destination.mkdir(parents=True)
     (destination / "SKILL.md").write_text("existing")
 
-    result = run_installer(env)
+    result = run_interactive_installer(env, answer=answer)
 
     assert result.returncode != 0
-    assert "already exists" in result.stderr
+    assert "Installation cancelled" in result.stderr
+    assert (destination / "SKILL.md").read_text() == "existing"
+
+
+def test_reinstall_without_terminal_preserves_existing_skill(
+    install_environment: tuple[dict[str, str], Path, Path],
+) -> None:
+    env, destination, _ = install_environment
+    destination.mkdir(parents=True)
+    (destination / "SKILL.md").write_text("existing")
+
+    result = subprocess.run(
+        ["sh", str(Path(__file__).resolve().parents[1] / "install.sh")],
+        env=env,
+        capture_output=True,
+        text=True,
+        start_new_session=True,
+        check=False,
+    )
+
+    assert result.returncode != 0
+    assert "confirmation requires a terminal" in result.stderr
+    assert (destination / "SKILL.md").read_text() == "existing"
+
+
+def test_reinstall_clone_failure_preserves_existing_skill(
+    install_environment: tuple[dict[str, str], Path, Path],
+) -> None:
+    env, destination, _ = install_environment
+    destination.mkdir(parents=True)
+    (destination / "SKILL.md").write_text("existing")
+    env["MOCK_GIT_FAIL"] = "1"
+
+    result = run_interactive_installer(env, answer="y")
+
+    assert result.returncode != 0
+    assert "clone failed" in result.stderr
     assert (destination / "SKILL.md").read_text() == "existing"
 
 

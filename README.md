@@ -39,7 +39,6 @@ curl -fsSL https://raw.githubusercontent.com/khrapovs/sustainable-code-skill/mai
 ```
 
 The installer requires Git and copies the complete skill to `~/.agents/skills/sustainable-code`.
-It will not overwrite an existing installation; remove that directory before reinstalling.
 Restart your agent or reload its skills after installation.
 
 ### For local development
