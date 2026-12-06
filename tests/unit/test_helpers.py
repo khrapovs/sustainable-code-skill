@@ -1,8 +1,9 @@
+import argparse
 from pathlib import Path
 from typing import Generator
 
 import pytest
-from scripts.helpers import CodeMetrics, SustainableCodeAnalyzer
+from scripts.helpers import CodeMetrics, SustainableCodeAnalyzer, cli_compare, cli_measure
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -171,3 +172,38 @@ class TestSustainableCodeAnalyzer:
         assert "reduction_kg" in comp
         assert "reduction_pct" in comp
         assert "direction" in comp
+
+    def test_measure_code_runs_main_guard(self, tmp_path: Path) -> None:
+        """Test measure_code executes code inside if __name__ == '__main__'."""
+        marker = tmp_path / "ran.txt"
+        code = f"from pathlib import Path\nif __name__ == '__main__':\n    Path({str(marker)!r}).write_text('ok')"
+
+        SustainableCodeAnalyzer.measure_code(code)
+
+        assert marker.read_text() == "ok"
+
+    def test_cli_measure_runs_main_guard_with_file_path(self, tmp_path: Path) -> None:
+        """Test cli_measure executes __main__ with __file__ set to the script path."""
+        script = tmp_path / "target.py"
+        marker = tmp_path / "out.txt"
+        script.write_text(
+            f"from pathlib import Path\nif __name__ == '__main__':\n    Path({str(marker)!r}).write_text(__file__)"
+        )
+
+        cli_measure(argparse.Namespace(file=str(script), json=False))
+
+        assert marker.read_text() == str(script)
+
+    def test_cli_compare_runs_main_guards_with_file_paths(self, tmp_path: Path) -> None:
+        """Test cli_compare executes __main__ with __file__ set for both files."""
+        before, after = tmp_path / "before.py", tmp_path / "after.py"
+        before_out, after_out = tmp_path / "before.txt", tmp_path / "after.txt"
+        for script, out in ((before, before_out), (after, after_out)):
+            script.write_text(
+                f"from pathlib import Path\nif __name__ == '__main__':\n    Path({str(out)!r}).write_text(__file__)"
+            )
+
+        cli_compare(argparse.Namespace(before=str(before), after=str(after), json=False))
+
+        assert before_out.read_text() == str(before)
+        assert after_out.read_text() == str(after)

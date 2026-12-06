@@ -26,9 +26,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
-import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -107,46 +105,38 @@ class SustainableCodeAnalyzer:
     """Main analyzer for measuring and comparing code implementations."""
 
     @staticmethod
-    def measure_code(code: str, *, project_name: str = "sustainable-code", setup_code: str = "") -> CodeMetrics:
+    def measure_code(
+        code: str, *, project_name: str = "sustainable-code", setup_code: str = "", file_path: Path | None = None
+    ) -> CodeMetrics:
         """Measure emissions of a code snippet.
 
         Args:
             code: Python code as string (the main code to measure)
             project_name: Name for tracking (default: sustainable-code)
             setup_code: Optional setup code (imports, initialization) that runs but isn't tracked
+            file_path: Optional path to the measured file, exposed as ``__file__``
 
         Returns
         -------
             CodeMetrics object with measurements
         """
-        # Create a temporary file with the code
-        with tempfile.NamedTemporaryFile(mode="w", suffix=".py", delete=False) as f:
-            if setup_code:
-                f.write(setup_code + "\n")
-            f.write(code)
-            temp_file = f.name
+        tracker = EmissionsTracker(project_name=project_name)
+        tracker.start()
 
-        try:
-            tracker = EmissionsTracker(project_name=project_name)
-            tracker.start()
+        namespace: dict[str, Any] = {"__name__": "__main__"}
+        if file_path is not None:
+            namespace["__file__"] = str(file_path)
+        if setup_code:
+            exec(setup_code, namespace)
+        filename = str(file_path) if file_path is not None else "<string>"
+        exec(compile(code, filename, "exec"), namespace)
 
-            # Execute the code
-            namespace = {}
-            if setup_code:
-                exec(setup_code, namespace)
-            exec(code, namespace)
+        emissions = tracker.stop()
 
-            emissions = tracker.stop()
-
-            # Get detailed emissions data
-            final_data = tracker.final_emissions_data
-            return CodeMetrics(
-                emissions_kg=emissions,
-                energy_kwh=final_data.energy_consumed,
-                duration_s=final_data.duration,
-            )
-        finally:
-            os.unlink(temp_file)
+        final_data = tracker.final_emissions_data
+        return CodeMetrics(
+            emissions_kg=emissions, energy_kwh=final_data.energy_consumed, duration_s=final_data.duration
+        )
 
     @staticmethod
     def compare_implementations(
@@ -155,6 +145,8 @@ class SustainableCodeAnalyzer:
         optimized: str,
         setup_code: str = "",
         project_name: str = "sustainable-code",
+        original_path: Path | None = None,
+        optimized_path: Path | None = None,
     ) -> dict[str, Any]:
         """Compare emissions between two code implementations.
 
@@ -163,16 +155,18 @@ class SustainableCodeAnalyzer:
             optimized: Optimized code as string
             setup_code: Optional setup code (imports, data) run before both
             project_name: Name for tracking
+            original_path: Optional path to the original file, exposed as ``__file__``
+            optimized_path: Optional path to the optimized file, exposed as ``__file__``
 
         Returns
         -------
             Dictionary with comparison results
         """
         original_metrics = SustainableCodeAnalyzer.measure_code(
-            original, project_name=f"{project_name}-original", setup_code=setup_code
+            original, project_name=f"{project_name}-original", setup_code=setup_code, file_path=original_path
         )
         optimized_metrics = SustainableCodeAnalyzer.measure_code(
-            optimized, project_name=f"{project_name}-optimized", setup_code=setup_code
+            optimized, project_name=f"{project_name}-optimized", setup_code=setup_code, file_path=optimized_path
         )
 
         comparison = original_metrics.compare(optimized_metrics)
@@ -194,7 +188,7 @@ def cli_measure(args: argparse.Namespace) -> None:
     code = file_path.read_text()
     print(f"Measuring {file_path}...\n")
 
-    metrics = SustainableCodeAnalyzer.measure_code(code, project_name=file_path.stem)
+    metrics = SustainableCodeAnalyzer.measure_code(code, project_name=file_path.stem, file_path=file_path)
     print("Results:")
     print(metrics.to_string())
 
@@ -221,7 +215,11 @@ def cli_compare(args: argparse.Namespace) -> None:
     print(f"Comparing {before_path} vs {after_path}...\n")
 
     result = SustainableCodeAnalyzer.compare_implementations(
-        original=before_code, optimized=after_code, project_name=before_path.stem
+        original=before_code,
+        optimized=after_code,
+        project_name=before_path.stem,
+        original_path=before_path,
+        optimized_path=after_path,
     )
 
     print("Original Code:")
