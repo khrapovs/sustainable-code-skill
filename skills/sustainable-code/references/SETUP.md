@@ -4,7 +4,7 @@
 
 This skill requires:
 - **Python 3.8+**
-- **uv** (recommended) or `uvx` for running scripts with automatic dependency resolution
+- **uv** for running `scripts/helpers.py` with automatic dependency resolution
 - **CodeCarbon** (auto-installed via `uv run`)
 
 **System Requirements for Hardware Metrics:**
@@ -77,34 +77,10 @@ Comparison:
   CO₂ saved: 0.000125 kg CO₂eq
 ```
 
-### Get JSON output for automation:
+### Get JSON output:
 
 ```bash
 uv run scripts/helpers.py measure my_code.py --json
-```
-
-## Using as a Python Library
-
-You can also use the helper tool programmatically in your own code:
-
-```python
-from sustainable_code_helper import CodeMetrics
-
-# Measure a code snippet
-code = """
-for i in range(1000000):
-    x = i * 2
-"""
-
-metrics = CodeMetrics.measure_code(code, project_name="my-test")
-print(metrics.to_dict())
-
-# Compare two implementations
-result = CodeMetrics.compare_implementations(
-    original=original_code,
-    optimized=optimized_code
-)
-print(result["comparison"]["reduction_pct"], "% reduction")
 ```
 
 ## Troubleshooting
@@ -131,7 +107,6 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 
 - Results vary by hardware, grid carbon intensity, and system load
 - Run multiple times for consistency
-- Use `--no-api` mode for stable defaults (already default in MVP)
 
 ## Resources
 
