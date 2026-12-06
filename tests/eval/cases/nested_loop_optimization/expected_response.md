@@ -6,17 +6,23 @@ If len(first) = N and len(second) = M, this results in an O(N * M) time complexi
 ---
 
 ### Benchmark Comparison
-Using CodeCarbon on CPU:
-- Time Complexity: O(N * M) -> O(N + M) (~99% faster)
+Original Code (nested loop linear search, $O(N \times M)$):
+- CO₂: higher kg CO₂eq
+- Energy: higher kWh
+- Duration: higher CPU time
+
+Optimized Code (set-based hash lookup, $O(N + M)$):
+- CO₂: ~99% reduction in CO₂eq
+- Energy: lower kWh
 - Duration: drop in CPU time
-- Energy Consumed: lower energy consumed in kWh
-- Estimated CO2eq: reduction in CO2 emissions
+
+Impact: ~99% reduction ↓
 
 ---
 
-### Greener Alternatives
+### Optimized Code
 
-The optimized version has been saved to `optimized.py`, using `set(second)` for $O(1)$ lookups and $O(N + M)$ overall complexity while preserving order and duplicates from `first`.
+Saved to `optimized.py`, using `set(second)` for $O(1)$ hash lookups and $O(N + M)$ complexity while preserving order and duplicates from `first`.
 
 ---
 

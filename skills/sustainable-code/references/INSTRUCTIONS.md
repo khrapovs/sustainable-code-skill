@@ -32,7 +32,7 @@ Provide optimized code that:
 - Maintains same functionality
 - Reduces computational work
 - Is measurably better (use CodeCarbon for proof)
-- When given a `.py` file and file-writing tools are available, save the optimized version in a separate `optimized.py` file in the same directory instead of only pasting it inline
+- When given a `.py` file and file-writing tools are available, save the optimized version in a separate `optimized.py` file in the same directory and summarize the changes instead of pasting the code inline
 
 ### 4. **Show Impact**
 Always quantify:
@@ -61,7 +61,7 @@ Optimized Code:
 
 **Impact: Z% reduction** ↓
 
-Here's the optimized code (or `Saved to optimized.py` when optimizing a `.py` file):
+Here's the optimized code (for inline snippets; when optimizing a `.py` file, state `Saved to optimized.py` and omit the code block):
 [CODE BLOCK]
 
 **Why this is greener:**
