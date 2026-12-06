@@ -28,7 +28,7 @@ Measure Python code electricity consumption and CO₂ emissions using CodeCarbon
 
 - **`scripts/helpers.py`** — Self-contained PEP 723 script (`uv run`) that runs Python files under CodeCarbon to measure emissions (`measure`) or compare two implementations (`compare`).
 
-See [references/SETUP.md](references/SETUP.md) for `uv` installation and hardware-metric troubleshooting, and [references/EXAMPLES.md](references/EXAMPLES.md) for worked examples.
+See [references/EXAMPLES.md](references/EXAMPLES.md) for worked examples.
 
 ## Workflow
 
@@ -95,9 +95,9 @@ Here's the optimized code (for inline snippets; when optimizing a `.py` file, st
 - **Accept CodeCarbon defaults:** Do not recommend API tokens, config changes, or optional CodeCarbon features.
 - **Short-running code:** CodeCarbon overhead can dominate sub-second scripts; use realistic workloads (1+ seconds) when benchmarking.
 - **Scope limits:** Measurements reflect local CPU/GPU/RAM using country-level grid averages, and results for parallel/async code may vary.
+- **Hardware metrics:** Uses Linux RAPL (`/sys/class/powercap/intel-rapl/`), macOS power API, or Windows 11 EMI, falling back to CPU/RAM estimation when counters are unavailable.
 
 ## Resources
 
-- **Setup & Troubleshooting:** [references/SETUP.md](references/SETUP.md)
 - **Examples:** [references/EXAMPLES.md](references/EXAMPLES.md)
 - **CodeCarbon Docs:** https://docs.codecarbon.io/
