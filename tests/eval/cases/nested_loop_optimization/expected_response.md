@@ -16,18 +16,7 @@ Using CodeCarbon on CPU:
 
 ### Greener Alternatives
 
-Option 1: Preserve order and duplicates from first (O(N + M))
-```python
-def find_common_elements(first: list[int], second: list[int]) -> list[int]:
-    second_set = set(second)  # O(M) conversion
-    return [item for item in first if item in second_set]  # O(N) lookup
-```
-
-Option 2: Unique common elements (O(N + M))
-```python
-def find_common_elements(first: list[int], second: list[int]) -> list[int]:
-    return list(set(first).intersection(second))
-```
+The optimized version has been saved to `optimized.py`, using `set(second)` for $O(1)$ lookups and $O(N + M)$ overall complexity while preserving order and duplicates from `first`.
 
 ---
 
