@@ -28,8 +28,6 @@ Measure Python code electricity consumption and CO₂ emissions using CodeCarbon
 
 - **`scripts/helpers.py`** — Self-contained PEP 723 script (`uv run`) that runs Python files under CodeCarbon to measure emissions (`measure`) or compare two implementations (`compare`).
 
-See [references/EXAMPLES.md](references/EXAMPLES.md) for worked examples.
-
 ## Workflow
 
 Rely on `scripts/helpers.py` for all measurements — never estimate or guess emissions. All `scripts/helpers.py` paths below are relative to the skill directory root.
@@ -99,5 +97,4 @@ Here's the optimized code (for inline snippets; when optimizing a `.py` file, st
 
 ## Resources
 
-- **Examples:** [references/EXAMPLES.md](references/EXAMPLES.md)
 - **CodeCarbon Docs:** https://docs.codecarbon.io/
