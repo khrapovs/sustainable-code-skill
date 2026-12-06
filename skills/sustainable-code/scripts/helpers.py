@@ -1,30 +1,28 @@
 #!/usr/bin/env -S uv run
 # /// script
 # dependencies = [
-#   "codecarbon>=2.4.1",
+#   "codecarbon>=3.0,<4",
 # ]
 # requires-python = ">=3.8"
 # ///
 """
-Sustainable Code Helper — Measure and optimize Python code for CO2 emissions.
+Sustainable Code Helper — Measure Python code CO2 emissions with CodeCarbon.
 
-This tool uses CodeCarbon to measure code emissions, compare alternatives,
-and suggest greener implementations.
-
-Run with uv (recommended):
+Run with uv:
     uv run scripts/helpers.py measure <file.py>
     uv run scripts/helpers.py compare <before.py> <after.py>
     uv run scripts/helpers.py --help
 
 Usage as library:
-    from sustainable_code_helper import CodeMetrics
-    metrics = CodeMetrics.measure_code(code_string)
+    from scripts.helpers import SustainableCodeAnalyzer
+    metrics = SustainableCodeAnalyzer.measure_code(code_string)
     print(metrics.to_dict())
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import sys
 from pathlib import Path
@@ -120,22 +118,26 @@ class SustainableCodeAnalyzer:
         -------
             CodeMetrics object with measurements
         """
-        tracker = EmissionsTracker(project_name=project_name)
-        tracker.start()
-
         namespace: dict[str, Any] = {"__name__": "__main__"}
         if file_path is not None:
             namespace["__file__"] = str(file_path)
-        if setup_code:
-            exec(setup_code, namespace)
         filename = str(file_path) if file_path is not None else "<string>"
-        exec(compile(code, filename, "exec"), namespace)
 
-        emissions = tracker.stop()
+        with contextlib.redirect_stdout(sys.stderr):
+            tracker = EmissionsTracker(project_name=project_name, output_methods=[], log_level="error")
+            tracker.start()
+            try:
+                if setup_code:
+                    exec(setup_code, namespace)
+                exec(compile(code, filename, "exec"), namespace)
+            finally:
+                emissions = tracker.stop()
 
         final_data = tracker.final_emissions_data
         return CodeMetrics(
-            emissions_kg=emissions, energy_kwh=final_data.energy_consumed, duration_s=final_data.duration
+            emissions_kg=float(emissions or 0.0),
+            energy_kwh=final_data.energy_consumed if final_data else 0.0,
+            duration_s=final_data.duration if final_data else 0.0,
         )
 
     @staticmethod
@@ -178,41 +180,36 @@ class SustainableCodeAnalyzer:
         }
 
 
+def _read_python_file(file_path: Path) -> str:
+    """Read a target Python file or exit with code 3 on missing/invalid path."""
+    if not file_path.is_file():
+        print(f"Error: Python file not found: {file_path}. Pass an existing .py file path.", file=sys.stderr)
+        sys.exit(3)
+    return file_path.read_text(encoding="utf-8")
+
+
 def cli_measure(args: argparse.Namespace) -> None:
     """CLI: Measure emissions from a file."""
     file_path = Path(args.file)
-    if not file_path.exists():
-        print(f"ERROR: File not found: {file_path}")
-        sys.exit(1)
-
-    code = file_path.read_text()
-    print(f"Measuring {file_path}...\n")
+    code = _read_python_file(file_path)
+    print(f"Measuring {file_path}...", file=sys.stderr)
 
     metrics = SustainableCodeAnalyzer.measure_code(code, project_name=file_path.stem, file_path=file_path)
+    if args.json:
+        print(json.dumps(metrics.to_dict(), indent=2))
+        return
+
     print("Results:")
     print(metrics.to_string())
-
-    if args.json:
-        print("\nJSON:")
-        print(json.dumps(metrics.to_dict(), indent=2))
 
 
 def cli_compare(args: argparse.Namespace) -> None:
     """CLI: Compare two implementations."""
     before_path = Path(args.before)
     after_path = Path(args.after)
-
-    if not before_path.exists():
-        print(f"ERROR: File not found: {before_path}")
-        sys.exit(1)
-    if not after_path.exists():
-        print(f"ERROR: File not found: {after_path}")
-        sys.exit(1)
-
-    before_code = before_path.read_text()
-    after_code = after_path.read_text()
-
-    print(f"Comparing {before_path} vs {after_path}...\n")
+    before_code = _read_python_file(before_path)
+    after_code = _read_python_file(after_path)
+    print(f"Comparing {before_path} vs {after_path}...", file=sys.stderr)
 
     result = SustainableCodeAnalyzer.compare_implementations(
         original=before_code,
@@ -221,6 +218,9 @@ def cli_compare(args: argparse.Namespace) -> None:
         original_path=before_path,
         optimized_path=after_path,
     )
+    if args.json:
+        print(json.dumps(result, indent=2))
+        return
 
     print("Original Code:")
     print("  CO₂: {:.6f} kg CO₂eq".format(result["original"]["emissions_kg"]))
@@ -238,54 +238,55 @@ def cli_compare(args: argparse.Namespace) -> None:
     print(f"  Reduction: {reduction_pct:.2f}%")
     print(f"  CO₂ saved: {comp['reduction_kg']:.6f} kg CO₂eq")
 
-    if args.json:
-        print("\nJSON:")
-        print(json.dumps(result, indent=2))
-
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Measure and optimize Python code for CO2 emissions.",
+        description="Measure Python code for CO2 emissions.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  Measure a single file (with uv):
-    uv run scripts/helpers.py measure my_code.py
+  uv run scripts/helpers.py measure my_code.py
+  uv run scripts/helpers.py compare before.py after.py
+  uv run scripts/helpers.py measure my_code.py --json
 
-  Compare two implementations (with uv):
-    uv run scripts/helpers.py compare before.py after.py
+Output:
+  With --json, writes JSON to stdout and diagnostics to stderr.
 
-  Get JSON output (with uv):
-    uv run scripts/helpers.py measure my_code.py --json
-
-  Without installing (with uvx):
-    uvx --python 3.8+ --with codecarbon python scripts/helpers.py measure my_code.py
-    uvx --python 3.8+ --with codecarbon python scripts/helpers.py compare before.py after.py
+Exit codes:
+  0  Success
+  2  Invalid CLI arguments
+  3  Input file not found
+  4  Error executing measured code
         """,
     )
 
-    subparsers = parser.add_subparsers(dest="command", help="Commands")
+    subparsers = parser.add_subparsers(dest="command", required=True, help="Commands")
 
     # Measure command
     measure_parser = subparsers.add_parser("measure", help="Measure emissions of a Python file")
     measure_parser.add_argument("file", help="Python file to measure")
-    measure_parser.add_argument("--json", action="store_true", help="Output as JSON")
+    measure_parser.add_argument("--json", action="store_true", help="Output JSON to stdout")
     measure_parser.set_defaults(func=cli_measure)
 
     # Compare command
     compare_parser = subparsers.add_parser("compare", help="Compare two Python implementations")
     compare_parser.add_argument("before", help="Original Python file")
     compare_parser.add_argument("after", help="Optimized Python file")
-    compare_parser.add_argument("--json", action="store_true", help="Output as JSON")
+    compare_parser.add_argument("--json", action="store_true", help="Output JSON to stdout")
     compare_parser.set_defaults(func=cli_compare)
 
     args = parser.parse_args()
 
-    if not args.command:
-        parser.print_help()
-        sys.exit(0)
-
-    args.func(args)
+    try:
+        args.func(args)
+    except SystemExit:
+        raise
+    except SyntaxError as exc:
+        print(f"Error: Invalid Python syntax in {exc.filename}:{exc.lineno}: {exc.msg}", file=sys.stderr)
+        sys.exit(4)
+    except Exception as exc:
+        print(f"Error: Measured code raised {type(exc).__name__}: {exc}", file=sys.stderr)
+        sys.exit(4)
 
 
 if __name__ == "__main__":

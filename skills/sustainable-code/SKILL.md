@@ -1,7 +1,7 @@
 ---
 name: sustainable-code
 description: 'Measure and optimize Python code to reduce CO₂ emissions. Use when: writing computationally intensive code, refactoring for efficiency, or comparing algorithm choices. Provides real emissions measurements and actionable optimizations.'
-compatibility: Requires Python 3.8+, uv (auto-installs CodeCarbon>=2.4.1), and Linux/macOS/Windows 11+ for hardware metrics
+compatibility: Requires Python 3.8+, uv (auto-installs CodeCarbon>=3.0), and Linux/macOS/Windows 11+ for hardware metrics
 ---
 
 # Sustainable Code
@@ -49,7 +49,7 @@ Rely on `scripts/helpers.py` for all measurements — never estimate or guess em
    ```bash
    uv run scripts/helpers.py compare path/to/before.py path/to/after.py
    ```
-   (Use `--json` if you also need a JSON block alongside the text output.)
+   (Use `--json` for machine-readable JSON on stdout.)
 
 4. **Report the quantified impact** using this response structure:
 
