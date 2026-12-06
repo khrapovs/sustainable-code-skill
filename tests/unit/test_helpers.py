@@ -1,8 +1,11 @@
+import argparse
+import json
+import sys
 from pathlib import Path
 from typing import Generator
 
 import pytest
-from scripts.helpers import CodeMetrics, SustainableCodeAnalyzer
+from scripts.helpers import CodeMetrics, SustainableCodeAnalyzer, cli_compare, cli_measure, main
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -171,3 +174,141 @@ class TestSustainableCodeAnalyzer:
         assert "reduction_kg" in comp
         assert "reduction_pct" in comp
         assert "direction" in comp
+
+    def test_measure_code_runs_main_guard(self, tmp_path: Path) -> None:
+        """Test measure_code executes code inside if __name__ == '__main__'."""
+        marker = tmp_path / "ran.txt"
+        code = f"from pathlib import Path\nif __name__ == '__main__':\n    Path({str(marker)!r}).write_text('ok')"
+
+        SustainableCodeAnalyzer.measure_code(code)
+
+        assert marker.read_text() == "ok"
+
+    def test_cli_measure_runs_main_guard_with_file_path(self, tmp_path: Path) -> None:
+        """Test cli_measure executes __main__ with __file__ set to the script path."""
+        script = tmp_path / "target.py"
+        marker = tmp_path / "out.txt"
+        script.write_text(
+            f"from pathlib import Path\nif __name__ == '__main__':\n    Path({str(marker)!r}).write_text(__file__)"
+        )
+
+        cli_measure(argparse.Namespace(file=str(script), json=False))
+
+        assert marker.read_text() == str(script)
+
+    def test_cli_compare_runs_main_guards_with_file_paths(self, tmp_path: Path) -> None:
+        """Test cli_compare executes __main__ with __file__ set for both files."""
+        before, after = tmp_path / "before.py", tmp_path / "after.py"
+        before_out, after_out = tmp_path / "before.txt", tmp_path / "after.txt"
+        for script, out in ((before, before_out), (after, after_out)):
+            script.write_text(
+                f"from pathlib import Path\nif __name__ == '__main__':\n    Path({str(out)!r}).write_text(__file__)"
+            )
+
+        cli_compare(argparse.Namespace(before=str(before), after=str(after), json=False))
+
+        assert before_out.read_text() == str(before)
+        assert after_out.read_text() == str(after)
+
+    def test_measure_code_avoids_emissions_csv_and_redirects_stdout(
+        self, *, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Test measure_code leaves stdout clean and creates no emissions.csv."""
+        monkeypatch.chdir(tmp_path)
+
+        SustainableCodeAnalyzer.measure_code("print('target noise')")
+
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "target noise" in captured.err
+        assert not (tmp_path / "emissions.csv").exists()
+
+    def test_cli_measure_json_outputs_pure_json(self, *, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        """Test cli_measure --json writes only JSON to stdout and diagnostics to stderr."""
+        script = tmp_path / "sample.py"
+        script.write_text("print('noisy')\nx = sum(range(10))")
+
+        cli_measure(argparse.Namespace(file=str(script), json=True))
+
+        captured = capsys.readouterr()
+        data = json.loads(captured.out)
+        assert "emissions_kg" in data
+        assert "Measuring" in captured.err
+
+    def test_cli_compare_json_outputs_pure_json(self, *, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        """Test cli_compare --json writes only JSON to stdout and diagnostics to stderr."""
+        before, after = tmp_path / "before.py", tmp_path / "after.py"
+        before.write_text("print('b')\nx = 1")
+        after.write_text("print('a')\nx = 2")
+
+        cli_compare(argparse.Namespace(before=str(before), after=str(after), json=True))
+
+        captured = capsys.readouterr()
+        data = json.loads(captured.out)
+        assert set(data) == {"original", "optimized", "comparison"}
+        assert "Comparing" in captured.err
+
+    @pytest.mark.parametrize(
+        ("subcommand", "use_existing"),
+        [("measure", (False,)), ("compare", (False, True)), ("compare", (True, False))],
+    )
+    def test_main_missing_file_exits_3(
+        self,
+        *,
+        subcommand: str,
+        use_existing: tuple[bool, ...],
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """Test missing target files print an error to stderr and exit with code 3."""
+        existing = tmp_path / "exists.py"
+        existing.write_text("x = 1")
+        missing = tmp_path / "missing.py"
+        paths = [str(existing if flag else missing) for flag in use_existing]
+        monkeypatch.setattr(sys, "argv", ["helpers.py", subcommand, *paths])
+
+        with pytest.raises(SystemExit) as exc:
+            main()
+
+        assert exc.value.code == 3
+        assert "Error: Python file not found" in capsys.readouterr().err
+
+    @pytest.mark.parametrize(
+        ("code", "expected_err"),
+        [
+            ("def broken(:", "Invalid Python syntax"),
+            ("raise ValueError('boom')", "Measured code raised ValueError: boom"),
+        ],
+    )
+    def test_main_target_error_exits_4(
+        self,
+        *,
+        code: str,
+        expected_err: str,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """Test syntax and runtime errors in measured scripts exit 4 with stderr details."""
+        script = tmp_path / "bad.py"
+        script.write_text(code)
+        monkeypatch.setattr(sys, "argv", ["helpers.py", "measure", str(script)])
+
+        with pytest.raises(SystemExit) as exc:
+            main()
+
+        assert exc.value.code == 4
+        assert expected_err in capsys.readouterr().err
+
+    def test_main_missing_subcommand_exits_2(
+        self, *, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Test invoking CLI without a subcommand exits with code 2."""
+        monkeypatch.setattr(sys, "argv", ["helpers.py"])
+
+        with pytest.raises(SystemExit) as exc:
+            main()
+
+        assert exc.value.code == 2
+        assert "usage:" in capsys.readouterr().err
