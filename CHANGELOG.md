@@ -1,3 +1,9 @@
+## v0.5.0 (2026-12-06)
+
+### Feat
+
+- Optimize skill, refactor code organization, and update dependencies (#9)
+
 ## v0.4.0 (2026-11-29)
 
 ### Feat
