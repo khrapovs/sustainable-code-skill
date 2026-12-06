@@ -42,7 +42,6 @@ Rely on `scripts/helpers.py` for all measurements — never estimate or guess em
 
 2. **Identify inefficiencies and write the greener alternative**
    - Preserve original functionality and keep changes practical and readable (avoid micro-optimizations or unnecessary dependencies).
-   - Target the high-impact patterns below.
    - **When optimizing a `.py` file** and file-writing tools are available: save the optimized version to `optimized.py` in the same directory and summarize the changes rather than repeating the full code inline.
 
 3. **Benchmark before and after**
@@ -77,16 +76,6 @@ Here's the optimized code (for inline snippets; when optimizing a `.py` file, st
 3. [Trade-offs if any]
 ```
 
-## Key Optimization Patterns
-
-| Pattern | Issue | Optimization | Typical Savings |
-|---------|-------|--------------|-----------------|
-| Nested loops | O(n²) complexity | Vectorization (NumPy/Pandas), sets, hashing | 80-99% |
-| Full file load | High RAM usage | Streaming, generators | 70-90% |
-| Manual iteration | CPU overhead | Built-ins, comprehensions, libraries | 50-80% |
-| Algorithm choice | Wrong complexity class | Better algorithm / O(n log n) or O(n) | 60-95% |
-| Redundant calls | Duplicate work | Caching, memoization, lazy evaluation | 40-75% |
-
 ## Rules & Limitations
 
 - **Always measure, never guess:** Do not make optimization claims without running CodeCarbon on identical test data.
@@ -94,7 +83,3 @@ Here's the optimized code (for inline snippets; when optimizing a `.py` file, st
 - **Short-running code:** CodeCarbon overhead can dominate sub-second scripts; use realistic workloads (1+ seconds) when benchmarking.
 - **Scope limits:** Measurements reflect local CPU/GPU/RAM using country-level grid averages, and results for parallel/async code may vary.
 - **Hardware metrics:** Uses Linux RAPL (`/sys/class/powercap/intel-rapl/`), macOS power API, or Windows 11 EMI, falling back to CPU/RAM estimation when counters are unavailable.
-
-## Resources
-
-- **CodeCarbon Docs:** https://docs.codecarbon.io/
