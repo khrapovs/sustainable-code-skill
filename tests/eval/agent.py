@@ -23,6 +23,20 @@ def read_file(path: str) -> str:
     return f"File not found: {path}"
 
 
+def write_file(path: str, *, content: str) -> str:
+    """Write content to a file within the current working directory."""
+    cwd = Path.cwd().resolve()
+    target = (cwd / path).resolve()
+    if not target.is_relative_to(cwd):
+        return f"Refused to write outside working directory: {path}"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(content, encoding="utf-8")
+    return f"Wrote {target.relative_to(cwd)}"
+
+
 root_agent = Agent(
-    model="gemini-3.8-flash", name="sustainable_code_evaluator", instruction=_skill.instructions, tools=[read_file]
+    model="gemini-3.8-flash",
+    name="sustainable_code_evaluator",
+    instruction=_skill.instructions,
+    tools=[read_file, write_file],
 )

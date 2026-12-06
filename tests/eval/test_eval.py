@@ -8,6 +8,7 @@ Run with:
     uv run pytest tests/eval/test_eval.py -xvs
 """
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -65,10 +66,14 @@ def test_eval_set_loads_and_is_non_empty(case_name: str) -> None:
 )
 @pytest.mark.asyncio
 async def test_case_response_quality(
-    case_name: str, *, response_match_threshold: float, monkeypatch: pytest.MonkeyPatch
+    case_name: str, *, response_match_threshold: float, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """Agent correctly identifies the inefficiency and suggests a greener alternative."""
-    monkeypatch.chdir(_CASES_DIR / case_name)
+    case_path = _CASES_DIR / case_name
+    shutil.copytree(
+        case_path, tmp_path, dirs_exist_ok=True, ignore=shutil.ignore_patterns("expected_response.md", "optimized.py")
+    )
+    monkeypatch.chdir(tmp_path)
     eval_set = build_eval_set(case_name)
     eval_config = EvalConfig(
         criteria={
@@ -87,3 +92,6 @@ async def test_case_response_quality(
         output_file=str(_OUTPUT_FILE_PATH),
         print_detailed_results=False,
     )
+
+    if (case_path / "optimized.py").is_file():
+        assert (tmp_path / "optimized.py").is_file()

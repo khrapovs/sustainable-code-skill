@@ -89,7 +89,7 @@ Why this is greener:
 1. **You provide code** — Share Python snippet or file path
 2. **Skill measures with CodeCarbon** — Tracks CPU/GPU/RAM power consumption
 3. **Grid carbon intensity applied** — Converts power to CO₂ using your region's grid
-4. **Optimization suggested** — Skill identifies greener alternative
+4. **Optimization suggested** — Skill identifies greener alternative (and saves it to `optimized.py` when optimizing a `.py` file)
 5. **Comparison shown** — Before/after metrics with % reduction
 
 **Example workflow:**
@@ -128,7 +128,7 @@ The skill will:
 1. ✅ Run your code with CodeCarbon
 2. ✅ Show emissions (CO₂, energy, duration)
 3. ✅ Identify inefficiencies
-4. ✅ Suggest optimized version
+4. ✅ Suggest optimized version (and save it in `optimized.py` in the same directory when optimizing a `.py` file)
 5. ✅ Measure optimized version
 6. ✅ Show impact (% reduction)
 
