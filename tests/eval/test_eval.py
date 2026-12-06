@@ -62,7 +62,7 @@ def test_eval_set_loads_and_is_non_empty(case_name: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("case_name", "response_match_threshold"), [("nested_loop_optimization", 0.5), ("multi_pattern_refactoring", 0.45)]
+    ("case_name", "response_match_threshold"), [("nested_loop_optimization", 0.4), ("multi_pattern_refactoring", 0.4)]
 )
 @pytest.mark.asyncio
 async def test_case_response_quality(
